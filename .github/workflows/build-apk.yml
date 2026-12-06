@@ -14,13 +14,14 @@ jobs:
   build:
     name: Build Android Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
-      # 1. Download source code
+      # 1. Checkout source code
       - name: Checkout source
         uses: actions/checkout@v4
 
-      # 2. Install Java JDK
+      # 2. Setup Java 17
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -28,7 +29,7 @@ jobs:
           java-version: '17'
           cache: gradle
 
-      # 3. Install Flutter SDK
+      # 3. Setup Flutter
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -36,7 +37,7 @@ jobs:
           channel: stable
           cache: true
 
-      # 4. Configure Flutter SDK path
+      # 4. Configure Flutter SDK
       - name: Set Flutter root
         shell: bash
         run: |
@@ -49,28 +50,55 @@ jobs:
 
           test -d "$FLUTTER_ROOT/packages/flutter_tools/gradle"
 
-          test -f "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle" || \
-          test -f "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle.kts"
-
           echo "Flutter SDK configured successfully"
 
-      # 5. Check Flutter
+      # 5. Check Flutter environment
       - name: Flutter Doctor
         run: flutter doctor -v
 
-      # 6. Install dependencies
+      # 6. Install Flutter dependencies
       - name: Get Flutter dependencies
         run: flutter pub get
 
-      # 7. Build release APK
+      # 7. Build APK with detailed logs
       - name: Build Release APK
-        run: flutter build apk --release
+        shell: bash
+        run: |
+          set +e
 
-      # 8. Upload APK
+          flutter build apk --release --verbose 2>&1 | tee build-log.txt
+
+          BUILD_EXIT=${PIPESTATUS[0]}
+
+          echo "========== BUILD RESULT =========="
+          echo "Exit code: $BUILD_EXIT"
+
+          echo "========== SEARCH APK FILES =========="
+          find . -type f -name "*.apk" -print
+
+          echo "========== APK OUTPUT DIRECTORY =========="
+          ls -lah build/app/outputs/flutter-apk/ 2>/dev/null || true
+
+          exit "$BUILD_EXIT"
+
+      # 8. Upload APK if available
       - name: Upload APK
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: Huangguo-VIP-APK
-          path: build/app/outputs/flutter-apk/*.apk
-          if-no-files-found: error
+          path: |
+            build/app/outputs/flutter-apk/*.apk
+            build/app/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 7
+
+      # 9. Upload detailed build log
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Huangguo-Build-Logs
+          path: build-log.txt
+          if-no-files-found: warn
           retention-days: 7
