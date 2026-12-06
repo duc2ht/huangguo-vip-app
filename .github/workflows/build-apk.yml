@@ -40,11 +40,19 @@ jobs:
       - name: Set Flutter root
         shell: bash
         run: |
-          FLUTTER_BIN="$(command -v flutter)"
+          FLUTTER_BIN="$(readlink -f "$(command -v flutter)")"
           FLUTTER_ROOT="$(dirname "$(dirname "$FLUTTER_BIN")")"
+
           echo "FLUTTER_ROOT=$FLUTTER_ROOT" >> "$GITHUB_ENV"
+
           echo "Flutter SDK: $FLUTTER_ROOT"
-          test -f "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle"
+
+          test -d "$FLUTTER_ROOT/packages/flutter_tools/gradle"
+
+          test -f "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle" || \
+          test -f "$FLUTTER_ROOT/packages/flutter_tools/gradle/build.gradle.kts"
+
+          echo "Flutter SDK configured successfully"
 
       # 5. Check Flutter
       - name: Flutter Doctor
